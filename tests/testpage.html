@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TapLite Testseite</title>
+<style>
+  html,body{margin:0;height:100%;background:#0B111B;overflow:hidden;font:14px Segoe UI,sans-serif;color:#E2E8F0}
+  #box{position:relative;margin:0 auto;height:100vh;width:min(100vw,calc(100vh*9/16));background:#162233;outline:1px solid #26384A;user-select:none}
+  #hud{position:absolute;left:8px;top:8px;color:#5EEAD4;pointer-events:none;white-space:pre}
+</style>
+<div id="box"><div id="hud">0</div></div>
+<script>
+// Lokale Testseite (9:16): zaehlt pointerdown/mousedown/click und meldet Statistik im Titel.
+// Nur lokale Messung, keine Netzwerkzugriffe.
+const S = {down:0, click:0, pd:0, minx:1e9, maxx:-1, miny:1e9, maxy:-1, last:0, gapmax:0, sec:[], cur:0, t0:0};
+const dpr = () => window.devicePixelRatio || 1;
+function rec(e){
+  const now = performance.now();
+  if(!S.t0) S.t0 = now;
+  if(S.last){ const g = now - S.last; if(g > S.gapmax) S.gapmax = g; }
+  S.last = now;
+  const x = e.screenX*dpr(), y = e.screenY*dpr();
+  if(x<S.minx)S.minx=x; if(x>S.maxx)S.maxx=x; if(y<S.miny)S.miny=y; if(y>S.maxy)S.maxy=y;
+  const s = Math.floor((now - S.t0)/1000); S.sec[s] = (S.sec[s]||0) + 1;
+}
+addEventListener('pointerdown', e => { S.pd++; });
+addEventListener('mousedown', e => { S.down++; rec(e); });
+addEventListener('click', e => { S.click++; });
+function stats(){
+  // Stabilitaet: Variationskoeffizient der vollstaendigen Sekunden-Buckets (letzter, evtl. unvollstaendiger Bucket ausgenommen)
+  const b = S.sec.slice(0, -1).map(v => v||0); let cv = 0;
+  if(b.length > 1){ const m = b.reduce((a,c)=>a+c,0)/b.length; const sd = Math.sqrt(b.reduce((a,c)=>a+(c-m)*(c-m),0)/b.length); cv = m ? sd/m : 0; }
+  return {down:S.down, click:S.click, pd:S.pd, x:[Math.round(S.minx),Math.round(S.maxx)], y:[Math.round(S.miny),Math.round(S.maxy)], gapmax:Math.round(S.gapmax*10)/10, cv:Math.round(cv*1000)/1000, secs:b.length};
+}
+setInterval(() => {
+  const s = stats();
+  document.title = 'TapLite Testseite down=' + s.down + ' click=' + s.click + ' pd=' + s.pd +
+    ' x=' + s.x[0] + '..' + s.x[1] + ' y=' + s.y[0] + '..' + s.y[1] + ' gap=' + s.gapmax + ' cv=' + s.cv + ' s=' + s.secs;
+  document.getElementById('hud').textContent = 'Ereignisse: ' + s.down + '\nclick: ' + s.click;
+}, 250);
+</script>
